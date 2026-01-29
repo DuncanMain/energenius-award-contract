@@ -98,7 +98,9 @@ Compile
 npx hardhat compile
 Run tests (if present)
 npx hardhat test
-Deployment
+```
+
+## Deployment
 1) Create .env (never commit)
 Create a local .env file:
 
@@ -123,13 +125,11 @@ Your repo may include a deploy script under scripts/. Typical Hardhat usage:
 npx hardhat run scripts/deploy.ts --network <networkName>
 Record the output:
 
-Contract address
-
+## Contract address
 Deployer / owner address
-
 Network name and chain ID
 
-Post-Deployment Checklist
+## Post-Deployment Checklist
 After deployment, confirm:
 
 Contract is deployed
@@ -149,7 +149,8 @@ Name and symbol are correct
 Decimals are correct (expected: 18 unless intentionally changed)
 
 Integration With Backend (Award Core)
-The backend (“award core”) needs:
+
+# The backend (“award core”) needs:
 
 Contract address
 
@@ -157,7 +158,7 @@ RPC URL
 
 Treasury private key (owner)
 
-The backend loads the ABI and calls:
+# The backend loads the ABI and calls:
 
 award(to, amountWei)
 
@@ -165,13 +166,13 @@ spend(from, amountWei)
 
 balanceOf(address)
 
-Important:
+# Important:
 
 The backend enforces award limits and audit logic in Postgres.
 
 The contract should remain execution-only.
 
-What to Change for a New Use Case
+## What to Change for a New Use Case
 For a different project/use case, you typically change:
 
 Token name / symbol
@@ -184,7 +185,7 @@ Any optional constraints (if your contract includes them)
 
 If you keep the interface stable (award, spend, balanceOf, owner), the backend can remain unchanged.
 
-Security Notes
+## Security Notes
 Never commit private keys or real .env files
 
 Treat any key used to own the contract as high-value
