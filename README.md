@@ -1,57 +1,194 @@
-# Sample Hardhat 3 Beta Project (`mocha` and `ethers`)
+# ENERGENIUS Award Contract (Reference Implementation)
 
-This project showcases a Hardhat 3 Beta project using `mocha` for tests and the `ethers` library for Ethereum interactions.
+This repository contains a **reference smart contract** for an award-token used by the ENERGENIUS Award System backend.
 
-To learn more about the Hardhat 3 Beta, please visit the [Getting Started guide](https://hardhat.org/docs/getting-started#getting-started-with-hardhat-3). To share your feedback, join our [Hardhat 3 Beta](https://hardhat.org/hardhat3-beta-telegram-group) Telegram group or [open an issue](https://github.com/NomicFoundation/hardhat/issues/new) in our GitHub issue tracker.
+Design intent:
 
-## Project Overview
+- The contract is **execution-only**
+- Award eligibility, limits, and audit rules are enforced **off-chain** (in the backend)
+- The contract exposes a minimal interface for:
+  - awarding tokens
+  - spending (debiting) tokens
+  - reading balances
+  - owner/admin control
 
-This example project includes:
+This contract is intended to be reusable for other projects by changing token metadata and deployment configuration.
 
-- A simple Hardhat configuration file.
-- Foundry-compatible Solidity unit tests.
-- TypeScript integration tests using `mocha` and ethers.js
-- Examples demonstrating how to connect to different types of networks, including locally simulating OP mainnet.
+---
 
-## Usage
+## Contract Interface (Backend Expectations)
 
-### Running Tests
+A compatible deployment must expose:
 
-To run all the tests in the project, execute the following command:
+- `award(address to, uint256 amount)`  
+- `spend(address from, uint256 amount)`  
+- `balanceOf(address account) -> uint256`  
+- `owner() -> address`
 
-```shell
+Operational assumption:
+
+- Only the **owner** (treasury signer used by backend) can call `award()` and `spend()`
+
+---
+
+## Token Parameters (Agnostic Usage)
+
+The following are the parameters you typically configure when adapting this contract:
+
+### Token name and symbol
+Examples:
+- Name: `ENcoin`
+- Symbol: `ENC`
+
+Where to set:
+- In the token constructor arguments, or
+- In contract constants, depending on how the contract is written.
+
+### Decimals
+Most ERC-20 implementations use **18 decimals**.
+
+Where to set:
+- If using OpenZeppelin ERC20 default: decimals are **18** unless overridden.
+- If your contract overrides `decimals()`, set it there.
+
+Backend note:
+- The backend may assume **18 decimals** for unit conversion. If you change decimals, you must change the backend conversion logic accordingly.
+
+---
+
+## Supported Networks (Agnostic)
+
+This contract can be deployed to any EVM-compatible chain supported by your deployment tooling.
+
+Example network (testnet):
+- Polygon Amoy
+- Chain ID: `80002`
+
+Network selection is handled by your deployment config (Hardhat network settings + RPC URL + deployer key).
+
+---
+
+## Ownership and Treasury Model
+
+The award backend uses a **single treasury signer**.
+
+Requirements:
+- The treasury address must be the **contract owner**
+- Only the owner should be able to call:
+  - `award()`
+  - `spend()`
+
+If your deployment flow uses a deployer wallet and then transfers ownership:
+- Deploy with deployer
+- Transfer ownership to the treasury address
+- Use the treasury private key in the backend
+
+---
+
+## Local Development (Hardhat)
+
+### Prerequisites
+- Node.js (LTS recommended)
+- npm
+
+### Install dependencies
+```bash
+npm install
+Compile
+npx hardhat compile
+Run tests (if present)
 npx hardhat test
-```
+Deployment
+1) Create .env (never commit)
+Create a local .env file:
 
-You can also selectively run the Solidity or `mocha` tests:
+RPC_URL=
+PRIVATE_KEY=
+RPC_URL: RPC endpoint for the target network
 
-```shell
-npx hardhat test solidity
-npx hardhat test mocha
-```
+PRIVATE_KEY: deployer wallet private key (or treasury key if deploying directly as treasury)
 
-### Make a deployment to Sepolia
+Recommended: commit an .env.example with empty values.
 
-This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
+2) Configure networks (Hardhat)
+In hardhat.config.*, define networks using environment variables. Typical pattern:
 
-To run the deployment to a local chain:
+RPC_URL for the network endpoint
 
-```shell
-npx hardhat ignition deploy ignition/modules/Counter.ts
-```
+PRIVATE_KEY for the deployer signer
 
-To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
+3) Deploy
+Your repo may include a deploy script under scripts/. Typical Hardhat usage:
 
-You can set the `SEPOLIA_PRIVATE_KEY` variable using the `hardhat-keystore` plugin or by setting it as an environment variable.
+npx hardhat run scripts/deploy.ts --network <networkName>
+Record the output:
 
-To set the `SEPOLIA_PRIVATE_KEY` config variable using `hardhat-keystore`:
+Contract address
 
-```shell
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-```
+Deployer / owner address
 
-After setting the variable, you can run the deployment with the Sepolia network:
+Network name and chain ID
 
-```shell
-npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
-```
+Post-Deployment Checklist
+After deployment, confirm:
+
+Contract is deployed
+Contract address exists on the network explorer
+
+Owner is correct
+owner() matches the intended treasury address
+
+Award/spend access control
+Non-owner calls to award() / spend() revert
+
+Owner calls succeed
+
+Token metadata
+Name and symbol are correct
+
+Decimals are correct (expected: 18 unless intentionally changed)
+
+Integration With Backend (Award Core)
+The backend (“award core”) needs:
+
+Contract address
+
+RPC URL
+
+Treasury private key (owner)
+
+The backend loads the ABI and calls:
+
+award(to, amountWei)
+
+spend(from, amountWei)
+
+balanceOf(address)
+
+Important:
+
+The backend enforces award limits and audit logic in Postgres.
+
+The contract should remain execution-only.
+
+What to Change for a New Use Case
+For a different project/use case, you typically change:
+
+Token name / symbol
+
+Deployment network (RPC + chain config)
+
+Owner/treasury address
+
+Any optional constraints (if your contract includes them)
+
+If you keep the interface stable (award, spend, balanceOf, owner), the backend can remain unchanged.
+
+Security Notes
+Never commit private keys or real .env files
+
+Treat any key used to own the contract as high-value
+
+Use separate deployer and treasury keys if your process requires it
+
+Prefer hardware wallets / secure key storage for production ownership
